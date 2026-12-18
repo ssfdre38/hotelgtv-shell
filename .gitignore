@@ -1,0 +1,28 @@
+# .NET / C# Server build & runtime state
+server/**/bin/
+server/**/obj/
+server/**/data/
+*.user
+*.suo
+.vs/
+
+# Android TV Client build outputs & signing keys
+client/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.jar
+*.idsig
+*.keystore
+*.jks
+*.pem
+*.p12
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

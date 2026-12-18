@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="HotelTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/hotel_bg</item>
+        <item name="android:colorBackground">@color/hotel_bg</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:statusBarColor">@color/hotel_bg</item>
+        <item name="android:navigationBarColor">@color/hotel_bg</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+    </style>
+</resources>

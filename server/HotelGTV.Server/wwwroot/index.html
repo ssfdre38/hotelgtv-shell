@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HotelGTV Server — Front Desk & Property Console</title>
+<style>
+  :root {
+    --bg: #0b0e16;
+    --surface: #131926;
+    --surface-2: #192235;
+    --border: #25324a;
+    --accent: #d4a853;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --green: #34d399;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 24px 32px; }
+  header { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: center; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .badge { width: 44px; height: 44px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), #8b6914); display: grid; place-items: center; font-weight: 800; color: #0b0e16; font-size: 19px; overflow: hidden; }
+  .badge img { width: 100%; height: 100%; object-fit: cover; }
+  h1 { font-size: 20px; letter-spacing: 0.06em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tab { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 9px 17px; border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 13px; }
+  .tab.active { background: var(--accent); color: #0b0e16; border-color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .room-num { font-size: 18px; font-weight: 700; }
+  .pill { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.05em; }
+  .pill.on { background: rgba(52,211,153,0.14); color: var(--green); border: 1px solid rgba(52,211,153,0.4); }
+  .pill.off { background: rgba(148,163,184,0.12); color: var(--muted); border: 1px solid var(--border); }
+  .pill.clean { background: rgba(52,211,153,0.18); color: #34d399; border: 1px solid rgba(52,211,153,0.5); }
+  .pill.dirty { background: rgba(251,191,36,0.16); color: #fbbf24; border: 1px solid rgba(251,191,36,0.45); }
+  .pill.occ { background: rgba(212,168,83,0.16); color: var(--accent); border: 1px solid rgba(212,168,83,0.45); }
+  .pill.maint { background: rgba(248,113,113,0.18); color: #f87171; border: 1px solid rgba(248,113,113,0.55); }
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 15px; }
+  .kpi-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+  .kpi-val { font-size: 22px; font-weight: 800; margin-top: 3px; }
+  .meta { font-size: 12.5px; color: var(--muted); line-height: 1.7; margin-bottom: 14px; }
+  .meta strong { color: var(--text); }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); padding: 8px 13px; border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600; transition: border-color .15s, background .15s; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #0b0e16; border-color: var(--accent); }
+  button.danger { border-color: rgba(248,113,113,0.45); color: var(--red); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1040px; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .field.full { grid-column: 1 / -1; }
+  label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+  input, textarea { background: #0d121d; border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+  textarea { min-height: 70px; resize: vertical; }
+  .swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .swatch { width: 28px; height: 28px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.2); cursor: pointer; }
+  .media-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-top: 8px; }
+  .upload-box { background: #0d121d; border: 1px dashed var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .preview-16x9 { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: linear-gradient(135deg, #111724, #1c2436); border: 1px solid var(--border); display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: 13px; }
+  .preview-16x9 img { width: 100%; height: 100%; object-fit: cover; }
+  .preview-logo { width: 96px; height: 96px; border-radius: 14px; background: #131a29; border: 1px solid var(--border); display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: 12px; }
+  .preview-logo img { width: 100%; height: 100%; object-fit: cover; }
+  .qr-box { display: flex; align-items: center; gap: 16px; background: #0d121d; border: 1px solid var(--border); padding: 14px; border-radius: 12px; }
+  .qr-box img { width: 108px; height: 108px; border-radius: 8px; background: #fff; padding: 4px; }
+
+  /* Clickable App Menu Grid */
+  .app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 12px; margin: 14px 0 18px; }
+  .app-tile { background: #0f1522; border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 15px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; transition: all .14s ease; user-select: none; }
+  .app-tile:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .app-tile.selected { background: rgba(212,168,83,0.11); border-color: var(--accent); box-shadow: 0 0 0 1px rgba(212,168,83,0.25); }
+  .app-tile-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .app-name { font-size: 15px; font-weight: 700; color: var(--text); }
+  .toggle-pill { font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; letter-spacing: 0.06em; }
+  .toggle-pill.on { background: var(--accent); color: #0b0e16; }
+  .toggle-pill.off { background: #1b2436; color: var(--muted); }
+  .app-meta { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .inst-tag { color: var(--green); font-weight: 600; font-size: 11px; }
+
+  /* Visual Guide Card Builder */
+  .guide-item { background: #0d121d; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .guide-item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .guide-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+
+  .hidden { display: none; }
+  .toast { position: fixed; bottom: 20px; right: 24px; background: var(--surface-2); border: 1px solid var(--accent); color: var(--text); padding: 11px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; display: none; z-index: 99; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div id="hdrBadge" class="badge">G</div>
+    <div>
+      <h1 id="hdrHotel">HOTELGTV SERVER</h1>
+      <div class="sub">White-Label Google TV Hospitality Management Console</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('rooms', this)">Rooms &amp; Front Desk</button>
+    <button class="tab" onclick="showTab('branding', this)">Branding, Images &amp; Wi-Fi</button>
+    <button class="tab" onclick="showTab('apps', this)">Guest Apps Menu</button>
+    <button class="tab" onclick="showTab('guide', this)">Hotel Guide Cards</button>
+  </div>
+</header>
+
+<!-- TAB 1: ROOMS -->
+<section id="tab-rooms">
+  <div id="kpiRow" class="kpi-row"></div>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:16px;">
+    <div class="sub">Live room &amp; housekeeping status refreshes every 5 seconds. Updates push automatically to all connected TVs.</div>
+    <div style="display:flex;gap:8px;">
+      <input id="newRoomNum" placeholder="Room # (e.g. 205)" style="width:160px;padding:7px 10px;" />
+      <button class="primary" onclick="addRoom()">+ Add Room</button>
+      <button onclick="loadAll()">Refresh</button>
+    </div>
+  </div>
+  <div id="roomsGrid" class="grid"></div>
+</section>
+
+<!-- TAB 2: BRANDING, IMAGES & WI-FI -->
+<section id="tab-branding" class="hidden">
+  <div class="card" style="max-width:1040px;margin-bottom:18px;">
+    <h2 style="font-size:15px;margin-bottom:4px;">TV Background Wallpaper &amp; Property Logo</h2>
+    <div class="sub" style="margin-bottom:14px;">Upload any PNG, JPG, or WebP image — automatically pushed to every Google TV in the property.</div>
+    <div class="media-grid">
+      <div class="upload-box">
+        <label>Full-Screen TV Wallpaper (16:9 recommended)</label>
+        <div id="wpPreview" class="preview-16x9">No custom wallpaper — using luxury dark gradient</div>
+        <div class="btn-row">
+          <input id="wpFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="uploadMedia('wallpaper', this)" />
+          <button class="primary" onclick="document.getElementById('wpFile').click()">Upload Wallpaper Image</button>
+          <button id="wpDelBtn" class="danger hidden" onclick="deleteMedia('wallpaper')">Remove Wallpaper</button>
+        </div>
+      </div>
+      <div class="upload-box">
+        <label>Property Logo Emblem (Square PNG/JPG)</label>
+        <div style="display:flex;align-items:center;gap:16px;flex:1;">
+          <div id="logoPreview" class="preview-logo">Monogram</div>
+          <div class="sub">Replaces the top-left letter emblem across every room TV.</div>
+        </div>
+        <div class="btn-row">
+          <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="uploadMedia('logo', this)" />
+          <button class="primary" onclick="document.getElementById('logoFile').click()">Upload Logo</button>
+          <button id="logoDelBtn" class="danger hidden" onclick="deleteMedia('logo')">Use Monogram</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="max-width:1040px;">
+    <div class="form-grid">
+      <div class="field"><label>Property Name</label><input id="pHotelName" /></div>
+      <div class="field"><label>Tagline</label><input id="pTagline" /></div>
+      <div class="field">
+        <label>Accent Theme Color</label>
+        <div class="swatches">
+          <div class="swatch" style="background:#D4A853" title="Champagne Gold" onclick="pickColor('#D4A853')"></div>
+          <div class="swatch" style="background:#10B981" title="Resort Emerald" onclick="pickColor('#10B981')"></div>
+          <div class="swatch" style="background:#38BDF8" title="Ocean Sapphire" onclick="pickColor('#38BDF8')"></div>
+          <div class="swatch" style="background:#F43F5E" title="Boutique Crimson" onclick="pickColor('#F43F5E')"></div>
+          <div class="swatch" style="background:#A78BFA" title="Royal Violet" onclick="pickColor('#A78BFA')"></div>
+          <input id="pAccentColor" type="color" value="#D4A853" style="width:42px;height:30px;padding:2px;" oninput="pickColor(this.value)" />
+          <input id="pAccent" style="width:105px;padding:6px 9px;font-family:Consolas,monospace;" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Staff Console PIN (4 digits)</label>
+        <input id="pPin" maxlength="6" />
+        <div class="sub" style="font-size:11.5px;">Hidden TV unlock: press <strong>BACK &times; 3 then OK</strong> (or Menu) on the remote. Never shown to guests.</div>
+      </div>
+      <div class="field"><label>Checkout Time</label><input id="pCheckout" /></div>
+      <div class="field"><label>Front Desk Extension / Phone</label><input id="pPhone" /></div>
+      <div class="field"><label>Guest Wi-Fi Network (SSID)</label><input id="pSsid" /></div>
+      <div class="field"><label>Guest Wi-Fi Password</label><input id="pPass" /></div>
+      <div class="field full"><label>Default Welcome Greeting</label><input id="pGreeting" /></div>
+      <div class="field full"><label>Property Announcement Banner</label><textarea id="pAnnouncement"></textarea></div>
+      <div class="field full">
+        <label>Live Scannable Guest Wi-Fi QR Preview</label>
+        <div class="qr-box">
+          <img id="qrPreview" src="/api/wifi-qr.png" alt="Wi-Fi QR" />
+          <div class="sub">Regenerated automatically in pure C# and pushed to all room TVs whenever SSID or Password changes.</div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:12px;">
+      <button class="primary" onclick="saveProperty()">Save Branding &amp; Push to All TVs</button>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 3: CLICKABLE GUEST APPS MENU -->
+<section id="tab-apps" class="hidden">
+  <div class="card" style="max-width:1040px;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+      <div>
+        <h2 style="font-size:16px;">Approved Guest Streaming Apps</h2>
+        <div class="sub">Click any app below to show or hide it on guest room TVs. Installed apps are auto-detected from your connected Google TVs.</div>
+      </div>
+      <div class="btn-row">
+        <button onclick="selectInstalledStreaming()">Quick Select Streaming</button>
+        <button class="primary" onclick="saveProperty()">Save &amp; Push to All TVs</button>
+      </div>
+    </div>
+
+    <div id="appsGrid" class="app-grid"></div>
+
+    <details style="margin-top:10px;color:var(--muted);font-size:12.5px;">
+      <summary style="cursor:pointer;font-weight:600;">Advanced: Add an unlisted custom Android TV app</summary>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <input id="customPkgInput" placeholder="Package ID (e.g. com.example.hotelapp)" style="flex:1;max-width:360px;padding:7px 10px;" />
+        <button onclick="addCustomApp()">+ Add &amp; Enable</button>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- TAB 4: VISUAL HOTEL GUIDE CARD BUILDER -->
+<section id="tab-guide" class="hidden">
+  <div class="card" style="max-width:1040px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div>
+        <h2 style="font-size:16px;">Hotel Guide &amp; Amenities Cards</h2>
+        <div class="sub">Guests browse these cards when they select "Hotel Guide" on the TV.</div>
+      </div>
+      <div class="btn-row">
+        <button onclick="addGuideCard()">+ Add Card</button>
+        <button class="primary" onclick="saveProperty()">Save Guide &amp; Push to All TVs</button>
+      </div>
+    </div>
+    <div id="guideCardsList"></div>
+  </div>
+</section>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let currentProp = null;
+let appCatalog = [];
+let selectedPackages = new Set();
+let guideCards = [];
+let lastHkState = {};
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.style.display = 'none', 3000);
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function pickColor(hex) {
+  document.getElementById('pAccent').value = hex.toUpperCase();
+  if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+    document.getElementById('pAccentColor').value = hex;
+    document.documentElement.style.setProperty('--accent', hex);
+  }
+}
+
+async function loadAll() {
+  const [prop, rooms, catalog] = await Promise.all([
+    fetch('/api/property').then(r => r.json()),
+    fetch('/api/rooms').then(r => r.json()),
+    fetch('/api/apps/catalog').then(r => r.json())
+  ]);
+  currentProp = prop;
+  appCatalog = catalog;
+  selectedPackages = new Set((prop.approvedApps || []).map(x => x.toLowerCase()));
+  guideCards = (prop.infoCards || []).map(c => ({ ...c }));
+
+  document.getElementById('hdrHotel').textContent = prop.hotelName || 'HOTELGTV SERVER';
+  pickColor(prop.accentColor || '#D4A853');
+
+  document.getElementById('pHotelName').value = prop.hotelName || '';
+  document.getElementById('pTagline').value = prop.tagline || '';
+  document.getElementById('pPin').value = prop.staffPin || '1234';
+  document.getElementById('pCheckout').value = prop.checkoutTime || '';
+  document.getElementById('pPhone').value = prop.frontDeskPhone || '';
+  document.getElementById('pSsid').value = prop.wifiSsid || '';
+  document.getElementById('pPass').value = prop.wifiPassword || '';
+  document.getElementById('pGreeting').value = prop.defaultGreeting || '';
+  document.getElementById('pAnnouncement').value = prop.announcement || '';
+  document.getElementById('qrPreview').src = '/api/wifi-qr.png?v=' + prop.configVersion + '&t=' + Date.now();
+
+  renderMediaPreviews(prop);
+  renderRooms(rooms);
+  renderAppMenu();
+  renderGuideBuilder();
+}
+
+function renderMediaPreviews(prop) {
+  const wpEl = document.getElementById('wpPreview');
+  const wpDel = document.getElementById('wpDelBtn');
+  if (prop.hasWallpaper) {
+    wpEl.innerHTML = `<img src="/api/media/wallpaper?v=${prop.mediaVersion}&t=${Date.now()}" alt="TV Wallpaper" />`;
+    wpDel.classList.remove('hidden');
+  } else {
+    wpEl.textContent = 'No custom wallpaper — using luxury dark gradient';
+    wpDel.classList.add('hidden');
+  }
+
+  const logoEl = document.getElementById('logoPreview');
+  const logoDel = document.getElementById('logoDelBtn');
+  const hdrBadge = document.getElementById('hdrBadge');
+  if (prop.hasLogo) {
+    const src = `/api/media/logo?v=${prop.mediaVersion}&t=${Date.now()}`;
+    logoEl.innerHTML = `<img src="${src}" alt="Logo" />`;
+    hdrBadge.innerHTML = `<img src="${src}" alt="Logo" />`;
+    logoDel.classList.remove('hidden');
+  } else {
+    let clean = (prop.hotelName || 'H').trim();
+    if (clean.toUpperCase().startsWith('THE ') && clean.length > 4) clean = clean.slice(4).trim();
+    const ch = (clean[0] || 'H').toUpperCase();
+    logoEl.textContent = ch;
+    hdrBadge.textContent = ch;
+    logoDel.classList.add('hidden');
+  }
+}
+
+async function uploadMedia(slot, input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch('/api/media/' + slot, { method: 'POST', body: fd });
+  input.value = '';
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    toast('Upload failed: ' + (err.error || res.status));
+    return;
+  }
+  toast((slot === 'wallpaper' ? 'Wallpaper' : 'Logo') + ' uploaded & pushed to all room TVs!');
+  loadAll();
+}
+
+async function deleteMedia(slot) {
+  await fetch('/api/media/' + slot, { method: 'DELETE' });
+  toast((slot === 'wallpaper' ? 'Wallpaper' : 'Logo') + ' removed across all TVs');
+  loadAll();
+}
+
+function renderAppMenu() {
+  const grid = document.getElementById('appsGrid');
+  grid.innerHTML = '';
+  for (const app of appCatalog) {
+    const isOn = selectedPackages.has(app.packageName.toLowerCase());
+    const tile = document.createElement('div');
+    tile.className = 'app-tile' + (isOn ? ' selected' : '');
+    tile.onclick = () => {
+      const k = app.packageName.toLowerCase();
+      if (selectedPackages.has(k)) selectedPackages.delete(k);
+      else selectedPackages.add(k);
+      renderAppMenu();
+    };
+    tile.innerHTML = `
+      <div class="app-tile-top">
+        <div class="app-name">${escapeHtml(app.label)}</div>
+        <span class="toggle-pill ${isOn ? 'on' : 'off'}">${isOn ? 'ON' : 'OFF'}</span>
+      </div>
+      <div class="app-meta">
+        <span>${app.installedOnTv ? '<span class="inst-tag">● Installed on TV</span>' : 'Catalog preset'}</span>
+        <span>${app.isSystem ? 'System' : 'Streaming / App'}</span>
+      </div>
+    `;
+    grid.appendChild(tile);
+  }
+}
+
+function selectInstalledStreaming() {
+  selectedPackages.clear();
+  for (const app of appCatalog) {
+    if (app.installedOnTv && !app.isSystem) {
+      selectedPackages.add(app.packageName.toLowerCase());
+    }
+    if (app.packageName.toLowerCase() === 'com.google.android.youtube.tv') {
+      selectedPackages.add(app.packageName.toLowerCase());
+    }
+  }
+  renderAppMenu();
+  toast('Selected installed streaming apps — click Save & Push to apply');
+}
+
+function addCustomApp() {
+  const pkg = document.getElementById('customPkgInput').value.trim();
+  if (!pkg) return;
+  if (!appCatalog.some(a => a.packageName.toLowerCase() === pkg.toLowerCase())) {
+    appCatalog.push({ packageName: pkg, label: pkg, installedOnTv: false, isSystem: false, approved: true });
+  }
+  selectedPackages.add(pkg.toLowerCase());
+  document.getElementById('customPkgInput').value = '';
+  renderAppMenu();
+}
+
+function renderGuideBuilder() {
+  const box = document.getElementById('guideCardsList');
+  box.innerHTML = '';
+  guideCards.forEach((c, idx) => {
+    const div = document.createElement('div');
+    div.className = 'guide-item';
+    div.innerHTML = `
+      <div class="guide-item-head">
+        <label>Guide Card #${idx + 1}</label>
+        <div class="btn-row">
+          <button onclick="moveGuide(${idx}, -1)">↑ Up</button>
+          <button onclick="moveGuide(${idx}, 1)">↓ Down</button>
+          <button class="danger" onclick="removeGuide(${idx})">Delete</button>
+        </div>
+      </div>
+      <div class="guide-row">
+        <input value="${escapeAttr(c.title)}" placeholder="Title (e.g. Complimentary Breakfast)" oninput="guideCards[${idx}].title=this.value" />
+        <input value="${escapeAttr(c.subtitle)}" placeholder="Hours / Location" oninput="guideCards[${idx}].subtitle=this.value" />
+      </div>
+      <textarea style="width:100%;" placeholder="Details shown to guests..." oninput="guideCards[${idx}].body=this.value">${escapeHtml(c.body)}</textarea>
+    `;
+    box.appendChild(div);
+  });
+}
+
+function addGuideCard() {
+  guideCards.push({ title: 'New Amenity', subtitle: 'Hours & Location', body: 'Describe this service for guests.' });
+  renderGuideBuilder();
+}
+function moveGuide(i, delta) {
+  const t = i + delta;
+  if (t < 0 || t >= guideCards.length) return;
+  [guideCards[i], guideCards[t]] = [guideCards[t], guideCards[i]];
+  renderGuideBuilder();
+}
+function removeGuide(i) {
+  guideCards.splice(i, 1);
+  renderGuideBuilder();
+}
+
+function hkBadgeInfo(status) {
+  const s = (status || 'CleanReady').toLowerCase();
+  if (s === 'cleanready') return { cls: 'clean', text: '✓ CLEAN & READY' };
+  if (s === 'occupied') return { cls: 'occ', text: '● OCCUPIED' };
+  if (s === 'needscleaning') return { cls: 'dirty', text: '⏳ NEEDS CLEANING' };
+  if (s === 'maintenance') return { cls: 'maint', text: '🔧 MAINTENANCE' };
+  return { cls: 'off', text: status || 'UNKNOWN' };
+}
+
+function fmtTime(iso) {
+  if (!iso) return '';
+  try { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  catch { return ''; }
+}
+
+function renderRooms(rooms) {
+  // Detect live housekeeping signals sent from TVs and toast Front Desk!
+  for (const r of rooms) {
+    const key = r.roomNumber;
+    const sig = (r.housekeepingStatus || '') + '|' + (r.housekeepingUpdatedUtc || '');
+    if (lastHkState[key] && lastHkState[key] !== sig) {
+      const info = hkBadgeInfo(r.housekeepingStatus);
+      toast(`Room ${r.roomNumber}: ${info.text}` + (r.housekeepingNote ? ` (${r.housekeepingNote})` : ''));
+    }
+    lastHkState[key] = sig;
+  }
+
+  // Render KPI summary bar
+  const total = rooms.length;
+  const online = rooms.filter(r => r.online).length;
+  const clean = rooms.filter(r => (r.housekeepingStatus || '').toLowerCase() === 'cleanready').length;
+  const occ = rooms.filter(r => (r.housekeepingStatus || '').toLowerCase() === 'occupied').length;
+  const dirty = rooms.filter(r => (r.housekeepingStatus || '').toLowerCase() === 'needscleaning').length;
+  const maint = rooms.filter(r => (r.housekeepingStatus || '').toLowerCase() === 'maintenance').length;
+  document.getElementById('kpiRow').innerHTML = `
+    <div class="kpi"><div class="kpi-lbl">TVs Online</div><div class="kpi-val" style="color:var(--green)">${online} / ${total}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Clean &amp; Ready</div><div class="kpi-val" style="color:#34d399">${clean}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Occupied</div><div class="kpi-val" style="color:var(--accent)">${occ}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Needs Cleaning</div><div class="kpi-val" style="color:#fbbf24">${dirty}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Maintenance</div><div class="kpi-val" style="color:${maint > 0 ? '#f87171' : 'var(--muted)'}">${maint}</div></div>
+  `;
+
+  const grid = document.getElementById('roomsGrid');
+  grid.innerHTML = '';
+  for (const r of rooms) {
+    const hk = hkBadgeInfo(r.housekeepingStatus);
+    const hkTime = fmtTime(r.housekeepingUpdatedUtc);
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.innerHTML = `
+      <div class="card-head">
+        <div class="room-num">Room ${escapeHtml(r.roomNumber)}</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+          <span class="pill ${hk.cls}">${hk.text}</span>
+          <span class="pill ${r.online ? 'on' : 'off'}">${r.online ? '● TV ONLINE' : '○ OFFLINE'}</span>
+        </div>
+      </div>
+      <div class="meta">
+        <div>Guest: <strong>${escapeHtml(r.guestName || 'Vacant / Ready')}</strong></div>
+        ${r.housekeepingNote || hkTime ? `<div>Housekeeping: <strong>${escapeHtml(r.housekeepingNote || hk.text)}</strong> ${hkTime ? '· ' + hkTime : ''}</div>` : ''}
+        <div>Device: <strong>${escapeHtml(r.deviceModel || 'Not paired yet')}</strong> ${r.ipAddress ? '(' + escapeHtml(r.ipAddress) + ')' : ''}</div>
+        <div>Health: <strong>${r.online ? ('RAM ' + r.ramUsedPct + '% • ' + escapeHtml(r.diskFreeGb) + ' free • Up ' + escapeHtml(r.uptime)) : 'Waiting for heartbeat'}</strong></div>
+        ${r.activeMessage ? `<div style="color:var(--accent)">Active Notice: <strong>${escapeHtml(r.activeMessage.title)}</strong></div>` : ''}
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="checkIn('${escapeAttr(r.roomNumber)}', '${escapeAttr(r.guestName || '')}')">Check-In</button>
+        <button onclick="pushMsg('${escapeAttr(r.roomNumber)}')">Send Notice</button>
+        <button onclick="setHk('${escapeAttr(r.roomNumber)}', 'CleanReady', 'Marked clean by Front Desk')">✓ Mark Clean</button>
+        <button class="danger" onclick="checkout('${escapeAttr(r.roomNumber)}')">Checkout</button>
+      </div>
+    `;
+    grid.appendChild(div);
+  }
+}
+
+async function setHk(room, status, note) {
+  await fetch('/api/rooms/' + encodeURIComponent(room) + '/housekeeping', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ status, note })
+  });
+  toast(`Room ${room} marked ${status}`);
+  loadAll();
+}
+
+async function addRoom() {
+  const num = document.getElementById('newRoomNum').value.trim();
+  if (!num) return;
+  await fetch('/api/rooms/' + encodeURIComponent(num), {
+    method: 'PUT', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ guestName: '' })
+  });
+  document.getElementById('newRoomNum').value = '';
+  toast('Added Room ' + num);
+  loadAll();
+}
+
+async function checkIn(room, curName) {
+  const name = prompt('Enter Guest Name for Room ' + room + ' (leave blank for vacant):', curName);
+  if (name === null) return;
+  await fetch('/api/rooms/' + encodeURIComponent(room), {
+    method: 'PUT', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ guestName: name })
+  });
+  toast('Updated Room ' + room + ' — syncing to TV');
+  loadAll();
+}
+
+async function pushMsg(room) {
+  const title = prompt('Notice Title for Room ' + room + ':', 'Front Desk Notice');
+  if (title === null) return;
+  const body = prompt('Message text to display on TV:', 'Your delivery has arrived at the Front Desk.');
+  if (!body) return;
+  await fetch('/api/rooms/' + encodeURIComponent(room) + '/message', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ title, body })
+  });
+  toast('Pushed notice to Room ' + room);
+  loadAll();
+}
+
+async function checkout(room) {
+  if (!confirm('Reset Room ' + room + ' for guest checkout?')) return;
+  await fetch('/api/rooms/' + encodeURIComponent(room) + '/checkout', { method: 'POST' });
+  toast('Checkout reset queued for Room ' + room);
+  loadAll();
+}
+
+async function saveProperty() {
+  const approvedList = appCatalog
+    .filter(a => selectedPackages.has(a.packageName.toLowerCase()))
+    .map(a => a.packageName);
+
+  const payload = {
+    hotelName: document.getElementById('pHotelName').value.trim(),
+    tagline: document.getElementById('pTagline').value.trim(),
+    accentColor: document.getElementById('pAccent').value.trim() || '#D4A853',
+    staffPin: document.getElementById('pPin').value.trim() || '1234',
+    checkoutTime: document.getElementById('pCheckout').value.trim(),
+    frontDeskPhone: document.getElementById('pPhone').value.trim(),
+    wifiSsid: document.getElementById('pSsid').value.trim(),
+    wifiPassword: document.getElementById('pPass').value.trim(),
+    defaultGreeting: document.getElementById('pGreeting').value.trim(),
+    announcement: document.getElementById('pAnnouncement').value.trim(),
+    approvedApps: approvedList,
+    infoCards: guideCards.filter(c => c.title.trim() || c.body.trim())
+  };
+
+  await fetch('/api/property', {
+    method: 'PUT', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(payload)
+  });
+  toast('Saved & pushed to all connected Google TVs!');
+  loadAll();
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escapeAttr(s) {
+  return escapeHtml(s).replace(/'/g,'&#39;');
+}
+
+loadAll();
+setInterval(() => {
+  if (!document.getElementById('tab-rooms').classList.contains('hidden')) {
+    fetch('/api/rooms').then(r => r.json()).then(renderRooms).catch(() => {});
+  }
+}, 5000);
+</script>
+</body>
+</html>
