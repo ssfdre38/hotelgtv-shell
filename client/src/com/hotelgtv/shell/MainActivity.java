@@ -10,12 +10,14 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -118,21 +120,30 @@ public class MainActivity extends Activity {
         netExec.execute(new Runnable() {
             @Override
             public void run() {
-                final HotelApiClient.SyncResult res = HotelApiClient.fetchConfigAndQr(MainActivity.this);
+                HotelApiClient.SyncResult res = HotelApiClient.fetchConfigAndQr(MainActivity.this);
+                // If configured URL is unreachable, auto-discover any HotelGTV server on the LAN!
+                if (!res.ok) {
+                    HotelApiClient.DiscoveryResult disc = HotelApiClient.discoverServerOnLan();
+                    if (disc.found && !disc.serverUrl.isEmpty()) {
+                        HotelConfig.setServerUrl(MainActivity.this, disc.serverUrl);
+                        res = HotelApiClient.fetchConfigAndQr(MainActivity.this);
+                    }
+                }
+                final HotelApiClient.SyncResult finalRes = res;
                 mainHandler.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (res.ok && res.config != null) {
+                        if (finalRes.ok && finalRes.config != null) {
                             serverOnline = true;
-                            config = res.config;
-                            if (res.qrBitmap != null) wifiQrBitmap = res.qrBitmap;
-                            if (res.hasWallpaper) {
-                                if (res.wallpaperBitmap != null) wallpaperBitmap = res.wallpaperBitmap;
+                            config = finalRes.config;
+                            if (finalRes.qrBitmap != null) wifiQrBitmap = finalRes.qrBitmap;
+                            if (finalRes.hasWallpaper) {
+                                if (finalRes.wallpaperBitmap != null) wallpaperBitmap = finalRes.wallpaperBitmap;
                             } else {
                                 wallpaperBitmap = null;
                             }
-                            if (res.hasLogo) {
-                                if (res.logoBitmap != null) logoBitmap = res.logoBitmap;
+                            if (finalRes.hasLogo) {
+                                if (finalRes.logoBitmap != null) logoBitmap = finalRes.logoBitmap;
                             } else {
                                 logoBitmap = null;
                             }
@@ -254,6 +265,12 @@ public class MainActivity extends Activity {
         pageShell.removeAllViews();
         firstFocusView = null;
 
+        ScrollView mainScroll = new ScrollView(this);
+        mainScroll.setVerticalScrollBarEnabled(false);
+        mainScroll.setFillViewport(true);
+        mainScroll.setClipChildren(false);
+        mainScroll.setClipToPadding(false);
+
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setClipChildren(false);
@@ -329,7 +346,8 @@ public class MainActivity extends Activity {
         appScroll.addView(appRow);
         content.addView(appScroll);
 
-        pageShell.addView(content, new LinearLayout.LayoutParams(
+        mainScroll.addView(content);
+        pageShell.addView(mainScroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // 5. FOOTER BAR
@@ -1120,25 +1138,20 @@ public class MainActivity extends Activity {
             }
         });
 
-        addStaffBtn(list, "Force Sync Config & Wallpaper from C# Server", accent, new Runnable() {
+        addStaffBtn(list, "Configure Server URL & Room Number...", accent, new Runnable() {
+            @Override public void run() { showServerAndRoomSetupModal(); }
+        });
+
+        addStaffBtn(list, "Auto-Discover HotelGTV Server on LAN", accent, new Runnable() {
+            @Override public void run() { runLanAutoDiscovery(); }
+        });
+
+        addStaffBtn(list, "Force Sync Config & Wallpaper Now", accent, new Runnable() {
             @Override
             public void run() {
                 closeModal();
                 syncFromServerAsync(true);
                 Toast.makeText(MainActivity.this, "Syncing with HotelGTV Server...", Toast.LENGTH_SHORT).show();
-            }
-        });
-
-        addStaffBtn(list, "Cycle Room Assignment  (101 / 204 / 305)", accent, new Runnable() {
-            @Override
-            public void run() {
-                String cur = HotelConfig.getRoomNumber(MainActivity.this);
-                String next = "204".equals(cur) ? "305" : ("305".equals(cur) ? "101" : "204");
-                HotelConfig.setRoomNumber(MainActivity.this, next);
-                lastShownMessageId = "";
-                closeModal();
-                syncFromServerAsync(true);
-                Toast.makeText(MainActivity.this, "Switched TV to Room " + next, Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -1149,26 +1162,35 @@ public class MainActivity extends Activity {
             }
         });
 
-        addStaffBtn(list, "Open Wi-Fi / Network Settings", accent, new Runnable() {
+        addStaffBtn(list, "Open Network / Wi-Fi Settings", accent, new Runnable() {
             @Override public void run() {
                 closeModal();
                 openAction(Settings.ACTION_WIFI_SETTINGS);
             }
         });
 
-        addStaffBtn(list, "Set Up TV Remote Buttons (IR / CEC)", accent, new Runnable() {
-            @Override public void run() {
-                closeModal();
-                openAction("com.google.android.tv.IR_WIZARD");
-            }
-        });
-
-        addStaffBtn(list, "Exit to DeckTV Launcher", accent, new Runnable() {
-            @Override public void run() {
-                closeModal();
-                if (!AppCatalog.launch(MainActivity.this, "com.decktv.launcher")) {
-                    finish();
+        if (canResolveAction("com.google.android.tv.IR_WIZARD")) {
+            addStaffBtn(list, "Set Up TV Remote Buttons (IR / CEC)", accent, new Runnable() {
+                @Override public void run() {
+                    closeModal();
+                    openAction("com.google.android.tv.IR_WIZARD");
                 }
+            });
+        }
+
+        if (isPackageLaunchable("com.decktv.launcher")) {
+            addStaffBtn(list, "Switch to DeckTV Launcher", accent, new Runnable() {
+                @Override public void run() {
+                    closeModal();
+                    AppCatalog.launch(MainActivity.this, "com.decktv.launcher");
+                }
+            });
+        }
+
+        addStaffBtn(list, "Exit HotelGTV Shell", accent, new Runnable() {
+            @Override public void run() {
+                closeModal();
+                finish();
             }
         });
 
@@ -1180,6 +1202,177 @@ public class MainActivity extends Activity {
         card.addView(sc, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(285)));
 
         openModal(card, 580, bClean);
+    }
+
+    private void showServerAndRoomSetupModal() {
+        final int accent = config.accentColor;
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(24), dp(20), dp(24), dp(20));
+        card.setBackground(HotelUi.rounded(this, Color.parseColor("#111622"), accent, 1.5f, 16f));
+
+        TextView title = new TextView(this);
+        title.setText("SERVER & ROOM CONFIGURATION");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        title.setTextColor(accent);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setLetterSpacing(0.1f);
+        card.addView(title);
+
+        TextView lRoom = new TextView(this);
+        lRoom.setText("ROOM NUMBER / SUITE ID");
+        lRoom.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        lRoom.setTextColor(HotelUi.TEXT_MUTED);
+        LinearLayout.LayoutParams lrLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lrLp.topMargin = dp(12);
+        card.addView(lRoom, lrLp);
+
+        final EditText etRoom = createStyledInput(HotelConfig.getRoomNumber(this), "e.g. 204 or Suite-A", accent);
+        LinearLayout.LayoutParams erLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        erLp.topMargin = dp(4);
+        card.addView(etRoom, erLp);
+
+        TextView lUrl = new TextView(this);
+        lUrl.setText("HOTELGTV SERVER URL (LAN IP OR HOSTNAME)");
+        lUrl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        lUrl.setTextColor(HotelUi.TEXT_MUTED);
+        LinearLayout.LayoutParams luLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        luLp.topMargin = dp(12);
+        card.addView(lUrl, luLp);
+
+        final EditText etUrl = createStyledInput(HotelConfig.getServerUrl(this), "http://192.168.1.10:5080", accent);
+        LinearLayout.LayoutParams euLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        euLp.topMargin = dp(4);
+        card.addView(etUrl, euLp);
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        brLp.topMargin = dp(16);
+
+        TextView btnSave = HotelUi.createModalBtn(this, "Save & Connect", accent, true, new Runnable() {
+            @Override
+            public void run() {
+                String r = etRoom.getText().toString().trim();
+                String u = etUrl.getText().toString().trim();
+                if (!r.isEmpty()) HotelConfig.setRoomNumber(MainActivity.this, r);
+                if (!u.isEmpty()) {
+                    if (!u.startsWith("http://") && !u.startsWith("https://")) u = "http://" + u;
+                    HotelConfig.setServerUrl(MainActivity.this, u);
+                }
+                lastShownMessageId = "";
+                closeModal();
+                syncFromServerAsync(true);
+                Toast.makeText(MainActivity.this, "Saved Room " + HotelConfig.getRoomNumber(MainActivity.this) + " — connecting...", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        TextView btnDiscover = HotelUi.createModalBtn(this, "Auto-Discover LAN", accent, false, new Runnable() {
+            @Override
+            public void run() {
+                Toast.makeText(MainActivity.this, "Scanning LAN for HotelGTV Server...", Toast.LENGTH_SHORT).show();
+                netExec.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        final HotelApiClient.DiscoveryResult disc = HotelApiClient.discoverServerOnLan();
+                        mainHandler.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (disc.found) {
+                                    etUrl.setText(disc.serverUrl);
+                                    Toast.makeText(MainActivity.this, "Found " + disc.hotelName + " at " + disc.serverUrl, Toast.LENGTH_LONG).show();
+                                } else {
+                                    Toast.makeText(MainActivity.this, "No server replied on UDP :5081", Toast.LENGTH_LONG).show();
+                                }
+                            }
+                        });
+                    }
+                });
+            }
+        });
+
+        TextView btnBack = HotelUi.createModalBtn(this, "Back", accent, false, new Runnable() {
+            @Override public void run() { showStaffConsoleModal(); }
+        });
+
+        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f);
+        b1.rightMargin = dp(8);
+        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f);
+        b2.rightMargin = dp(8);
+        LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f);
+
+        btnRow.addView(btnSave, b1);
+        btnRow.addView(btnDiscover, b2);
+        btnRow.addView(btnBack, b3);
+        card.addView(btnRow, brLp);
+
+        openModal(card, 560, btnSave);
+    }
+
+    private EditText createStyledInput(String value, String hint, final int accent) {
+        final EditText et = new EditText(this);
+        et.setText(value);
+        et.setHint(hint);
+        et.setSingleLine(true);
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        et.setTextColor(HotelUi.TEXT_PRIMARY);
+        et.setHintTextColor(HotelUi.TEXT_MUTED);
+        et.setPadding(dp(12), dp(10), dp(12), dp(10));
+        final android.graphics.drawable.Drawable nBg = HotelUi.rounded(this, HotelUi.SURFACE, HotelUi.BORDER, 1f, 8f);
+        final android.graphics.drawable.Drawable fBg = HotelUi.rounded(this, HotelUi.SURFACE_ELEVATED, accent, 2f, 8f);
+        et.setBackground(nBg);
+        et.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                et.setBackground(hasFocus ? fBg : nBg);
+            }
+        });
+        return et;
+    }
+
+    private void runLanAutoDiscovery() {
+        closeModal();
+        Toast.makeText(this, "Scanning LAN for HotelGTV Server...", Toast.LENGTH_SHORT).show();
+        netExec.execute(new Runnable() {
+            @Override
+            public void run() {
+                final HotelApiClient.DiscoveryResult disc = HotelApiClient.discoverServerOnLan();
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (disc.found) {
+                            HotelConfig.setServerUrl(MainActivity.this, disc.serverUrl);
+                            Toast.makeText(MainActivity.this,
+                                    "Connected to " + disc.hotelName + " (" + disc.serverUrl + ")",
+                                    Toast.LENGTH_LONG).show();
+                            syncFromServerAsync(true);
+                        } else {
+                            Toast.makeText(MainActivity.this,
+                                    "No HotelGTV Server found via UDP broadcast — configure URL manually",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private boolean canResolveAction(String action) {
+        try {
+            return getPackageManager().resolveActivity(new Intent(action), 0) != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private boolean isPackageLaunchable(String pkg) {
+        try {
+            return getPackageManager().getLeanbackLaunchIntentForPackage(pkg) != null
+                    || getPackageManager().getLaunchIntentForPackage(pkg) != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private void showMaintenancePickerModal() {

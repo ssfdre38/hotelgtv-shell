@@ -8,6 +8,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 
 var store = new HotelStore(builder.Environment.ContentRootPath);
 builder.Services.AddSingleton(store);
+builder.Services.AddHostedService(sp => new LanDiscoveryService(sp.GetRequiredService<HotelStore>(), 5080));
 
 var app = builder.Build();
 app.UseCors();

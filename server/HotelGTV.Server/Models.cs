@@ -18,14 +18,21 @@ public sealed class PropertyConfig
     public long ConfigVersion { get; set; } = 1;
     public List<string> ApprovedApps { get; set; } = new()
     {
-        "org.jellyfin.androidtv",
         "com.google.android.youtube.tv",
-        "com.disney.disneyplus",
-        "com.amazon.amazonvideo.livingroom",
-        "com.watchvelocity.android",
         "com.netflix.ninja",
+        "com.amazon.amazonvideo.livingroom",
+        "com.disney.disneyplus",
+        "com.wbd.stream",
+        "com.hulu.livingroomplus",
+        "com.apple.atve.androidtv.appletv",
+        "com.cbs.ott",
+        "com.peacocktv.peacockandroid",
+        "com.spotify.tv.android",
         "com.plexapp.android",
-        "com.google.android.youtube.tvmusic"
+        "org.jellyfin.androidtv",
+        "com.google.android.youtube.tvmusic",
+        "com.tubitv",
+        "tv.pluto.android"
     };
     public List<InfoCard> InfoCards { get; set; } = new()
     {

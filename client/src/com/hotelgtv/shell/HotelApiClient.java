@@ -26,13 +26,19 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -61,6 +67,68 @@ public final class HotelApiClient {
         public boolean hasWallpaper;
         public boolean hasLogo;
         public String error;
+    }
+
+    public static final class DiscoveryResult {
+        public boolean found;
+        public String serverUrl = "";
+        public String hotelName = "";
+    }
+
+    public static DiscoveryResult discoverServerOnLan() {
+        DiscoveryResult res = new DiscoveryResult();
+        DatagramSocket sock = null;
+        try {
+            sock = new DatagramSocket();
+            sock.setBroadcast(true);
+            sock.setSoTimeout(1800);
+
+            byte[] probe = "HOTELGTV_DISCOVER".getBytes(StandardCharsets.UTF_8);
+            List<InetAddress> targets = new ArrayList<>();
+            targets.add(InetAddress.getByName("255.255.255.255"));
+
+            // Also send to subnet-directed broadcast addresses (needed on some Wi-Fi / Ethernet routers)
+            try {
+                Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+                if (ifaces != null) {
+                    for (NetworkInterface ni : Collections.list(ifaces)) {
+                        if (!ni.isUp() || ni.isLoopback()) continue;
+                        for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                            InetAddress bc = ia.getBroadcast();
+                            if (bc != null && !targets.contains(bc)) {
+                                targets.add(bc);
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+
+            for (InetAddress target : targets) {
+                try {
+                    sock.send(new DatagramPacket(probe, probe.length, target, 5081));
+                } catch (Throwable ignored) {
+                }
+            }
+
+            byte[] buf = new byte[1024];
+            DatagramPacket resp = new DatagramPacket(buf, buf.length);
+            sock.receive(resp);
+            String json = new String(resp.getData(), 0, resp.getLength(), StandardCharsets.UTF_8).trim();
+            JSONObject o = new JSONObject(json);
+            String url = o.optString("serverUrl", "").trim();
+            if (!url.isEmpty()) {
+                res.found = true;
+                res.serverUrl = url;
+                res.hotelName = o.optString("hotelName", "");
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (sock != null) {
+                try { sock.close(); } catch (Throwable ignored) {}
+            }
+        }
+        return res;
     }
 
     public static SyncResult fetchConfigAndQr(Context ctx) {
@@ -127,7 +195,7 @@ public final class HotelApiClient {
             body.put("ramUsedPct", getRamUsedPct(ctx));
             body.put("diskFreeGb", getDiskFreeGb());
             body.put("uptime", getUptimeStr());
-            body.put("appVersion", "1.0.0");
+            body.put("appVersion", "1.1.0");
             body.put("installedApps", collectInstalledApps(ctx));
 
             String resp = httpPostJson(baseUrl + "/api/tv/heartbeat", body.toString(), 3000);
@@ -322,6 +390,20 @@ public final class HotelApiClient {
                             if (a instanceof Inet4Address && !a.isLoopbackAddress()) {
                                 return a.getHostAddress();
                             }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+            if (ifaces != null) {
+                for (NetworkInterface ni : Collections.list(ifaces)) {
+                    if (!ni.isUp() || ni.isLoopback()) continue;
+                    for (InetAddress addr : Collections.list(ni.getInetAddresses())) {
+                        if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {
+                            return addr.getHostAddress();
                         }
                     }
                 }

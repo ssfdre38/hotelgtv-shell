@@ -2,10 +2,11 @@
 
 **Open-source, white-label hospitality launcher shell for Google TV & Android TV — paired with a zero-dependency C# ASP.NET Core Front Desk & Housekeeping Server.**
 
-Turn affordable $20 Google TV / onn. 4K boxes into branded, ad-free, centrally managed hotel/motel/Airbnb room TVs — with zero monthly per-room middleware fees.
+Turn **any** Google TV or Android TV system — built-in Smart TVs (Sony Bravia, TCL, Hisense, Philips, Panasonic) or streaming devices (Chromecast with Google TV, Google TV Streamer, NVIDIA Shield, Mi Box, onn., Mecool, etc.) — into branded, ad-free, centrally managed hotel/motel/Airbnb room TVs over **Ethernet or Wi-Fi**, with zero monthly per-room middleware fees.
 
-- **Android TV Client (`HotelGTV.apk`):** Ultra-lightweight (`~45 KB`), zero third-party dependencies, instant boot, Android TV 9–14+ (`minSdkVersion 28`).
-- **C# Server (`HotelGTV.Server`):** `.NET 10` ASP.NET Core Minimal API + built-in Front Desk Web Console + pure-C# ISO/IEC 18004 Wi-Fi QR PNG generator — **zero NuGet packages, zero external database**.
+- **Android TV / Google TV Client (`HotelGTV.apk`):** Ultra-lightweight (`~48 KB`), zero third-party dependencies, instant boot, responsive across 720p / 1080p / 4K and any OEM TV DPI (`minSdkVersion 28`, Android TV 9–15+).
+- **Zero-Config LAN Auto-Discovery (UDP `:5081`):** Any room TV automatically locates your `HotelGTV.Server` on the property Ethernet/Wi-Fi network — or configure any Room/Suite ID and Server URL right on the TV via the hidden Staff Console.
+- **C# Server (`HotelGTV.Server`):** `.NET 10` ASP.NET Core Minimal API + built-in Front Desk Web Console + UDP LAN discovery responder + pure-C# ISO/IEC 18004 Wi-Fi QR PNG generator — **zero NuGet packages, zero external database**.
 
 > **[Download the latest TV APK from Releases](https://github.com/ssfdre38/hotelgtv-shell/releases/latest)**
 
@@ -71,49 +72,52 @@ Runtime state and uploaded media are saved cleanly to `server/HotelGTV.Server/da
 
 ---
 
-### 2. Install `HotelGTV` onto a Google TV / Android TV Box via ADB
+### 2. Install `HotelGTV` onto Any Google TV / Android TV System
 
-#### Enable Debugging on the TV
-1. Open **Settings → System → About** on the TV.
-2. Click **Android TV OS build** **7 times** to unlock Developer options.
-3. Go to **Settings → System → Developer options** and turn **ON** **USB debugging** *(or Network debugging)*.
-4. Note the TV's IP address in **Settings → Network & Internet**.
+Works on **built-in Google TVs** (Sony Bravia, TCL, Hisense, Philips, Panasonic), **Google TV streaming devices** (Chromecast with Google TV, Google TV Streamer, onn., Mecool, Homatics), and **classic Android TV** (NVIDIA Shield TV, Mi Box, Android TV 9–15) over **Ethernet or Wi-Fi**.
 
-#### Connect & Sideload
-Download `HotelGTV-v1.0.0.apk` from [Releases](https://github.com/ssfdre38/hotelgtv-shell/releases/latest) (or build from source with `.\client\build.ps1`):
+#### Option A — Direct Sideload (USB Flash Drive / Downloader — No PC Needed)
+1. Copy `HotelGTV-v1.1.0.apk` from [Releases](https://github.com/ssfdre38/hotelgtv-shell/releases/latest) onto a USB drive (or download it on the TV using any file manager / Downloader app).
+2. Install the APK on the TV and launch **HotelGTV**.
+3. If your C# `HotelGTV.Server` is running on the same property LAN (with TCP `5080` and UDP `5081` open), the TV **auto-discovers the server automatically**.
+4. Press **`BACK → BACK → BACK → OK`**, enter PIN **`1234`**, and open **Configure Server URL & Room Number...** to assign the room/suite ID (e.g., `101`, `412`, `Suite-A`) or manually set `http://<SERVER_LAN_IP>:5080`.
 
-```bash
-adb connect <TV_IP>:5555
-# Accept "Allow USB debugging?" on the TV screen
+#### Option B — Install & Provision Over LAN via ADB (Fast Multi-Room Rollout)
+1. On the TV, open **Settings → System → About** and click **Android TV OS build** **7 times** to unlock Developer options.
+2. Go to **Settings → System → Developer options** and turn **ON** **USB debugging** *(or Network debugging)*.
+3. Note the TV's LAN IP under **Settings → Network & Internet** (Ethernet or Wi-Fi).
+4. Connect and install from your workstation:
+   ```bash
+   adb connect <TV_IP>:5555
+   # Accept "Allow USB debugging?" on the TV screen
 
-adb install -r HotelGTV-v1.0.0.apk
-```
-
-#### Point the TV at Your C# Server
-- **For quick local PC testing over ADB (works even behind strict firewalls):**
-  ```bash
-  adb reverse tcp:5080 tcp:5080
-  adb shell am start -n com.hotelgtv.shell/.MainActivity
-  ```
-  *(Default TV server URL is `http://127.0.0.1:5080`, default room is `204`.)*
-
-- **For production hotel LAN deployment (or per-room provisioning):**
-  Point each room TV to `http://<SERVER_LAN_IP>:5080` and assign its room number via the hidden Staff Console (`BACK × 3 → OK`, PIN `1234`), or pre-configure via SharedPreferences / provisioning script.
+   adb install -r HotelGTV-v1.1.0.apk
+   adb shell am start -n com.hotelgtv.shell/.MainActivity
+   ```
+   *(Testing locally on one PC behind a strict firewall? Run `adb reverse tcp:5080 tcp:5080` so the TV reaches `http://127.0.0.1:5080` directly over ADB.)*
 
 #### (Optional) Set HotelGTV as the Default Kiosk Home Launcher
-To make the TV boot straight into **HotelGTV** and keep the **Home** button locked to the hospitality shell:
+Depending on the TV's OS generation, disable the stock launcher package(s) for user 0 and bind `HotelGTV` as the Home activity:
 
 ```bash
-# Google TV (onn. 4K, Chromecast with Google TV, Google TV Streamer, Android TV 12-14)
+# Google TV systems (Sony / TCL / Hisense Google TV, Chromecast, Google TV Streamer, Android TV 12-15)
 adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
 adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
 adb shell cmd package set-home-activity com.hotelgtv.shell/.MainActivity
+
+# Classic Android TV systems (NVIDIA Shield, Android TV 9-11)
+adb shell pm disable-user --user 0 com.google.android.tvlauncher
+adb shell cmd package set-home-activity com.hotelgtv.shell/.MainActivity
 ```
 
-#### Revert Back to Stock Google TV Anytime (Zero Data Loss)
+#### Revert Back to Stock Google TV / Android TV Anytime (Zero Data Loss)
 ```bash
+# Google TV
 adb shell pm enable com.google.android.tungsten.setupwraith
 adb shell pm enable com.google.android.apps.tv.launcherx
+
+# Classic Android TV
+adb shell pm enable com.google.android.tvlauncher
 ```
 
 ---
@@ -166,6 +170,7 @@ Outputs `client\build\HotelGTV.apk`.
 │   ├── Models.cs                    # Property, Room, Housekeeping & Heartbeat DTOs
 │   ├── HotelStore.cs                # Thread-safe JSON store, media & app catalog manager
 │   ├── QrPngGenerator.cs            # Zero-dependency ISO/IEC 18004 QR Code PNG generator
+│   ├── LanDiscoveryService.cs       # UDP :5081 LAN auto-discovery responder for all room TVs
 │   └── wwwroot/index.html           # Front Desk, Branding, Image Upload & Apps Web Console
 ├── client/                          # Native Android TV Hospitality Shell (~45 KB APK)
 │   ├── AndroidManifest.xml

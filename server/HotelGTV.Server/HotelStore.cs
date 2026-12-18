@@ -28,6 +28,8 @@ public sealed class HotelStore
         ["com.wbd.stream"] = "Max",
         ["com.peacocktv.peacockandroid"] = "Peacock",
         ["com.apple.atve.androidtv.appletv"] = "Apple TV",
+        ["com.cbs.ott"] = "Paramount+",
+        ["com.google.android.youtube.tvunplugged"] = "YouTube TV",
         ["com.spotify.tv.android"] = "Spotify",
         ["com.tubitv"] = "Tubi",
         ["tv.pluto.android"] = "Pluto TV",
