@@ -11,7 +11,8 @@ public sealed class PropertyConfig
     public string FrontDeskPhone { get; set; } = "Dial 0";
     public string WifiSsid { get; set; } = "Grandview-Guest";
     public string WifiPassword { get; set; } = "Relax2026";
-    public string StaffPin { get; set; } = "1234";
+    public string StaffPin { get; set; } = "";
+    public bool PinCustomized { get; set; } = false;
     public bool HasWallpaper { get; set; } = false;
     public bool HasLogo { get; set; } = false;
     public long MediaVersion { get; set; } = 0;
@@ -175,7 +176,8 @@ public sealed class TvConfigResponse
     public string WifiQrPath { get; set; } = "";
     public string WallpaperPath { get; set; } = "";
     public string LogoPath { get; set; } = "";
-    public string StaffPin { get; set; } = "1234";
+    public string StaffPinHash { get; set; } = "";
+    public int StaffPinLength { get; set; } = 6;
     public long ConfigVersion { get; set; }
     public List<string> ApprovedApps { get; set; } = new();
     public List<InfoCard> InfoCards { get; set; } = new();

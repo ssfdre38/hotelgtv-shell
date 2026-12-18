@@ -38,9 +38,11 @@ Turn **any** Google TV or Android TV system — built-in Smart TVs (Sony Bravia,
   - **Sign Out & Clear:** Guest privacy screen for clearing personal streaming logins + requesting room checkout reset.
 - **Live Pushed Room Notices:**
   - Front desk messages pop up cleanly on the room TV within seconds with one-click guest acknowledgement.
-- **Completely Hidden Staff & Housekeeping Unlock:**
+- **Completely Hidden Staff & Housekeeping Unlock (No Default `1234` PIN):**
   - No visible "Admin", "Staff", or "Kiosk" buttons anywhere on the guest screen.
-  - Staff press **`BACK → BACK → BACK → OK`** (within 3.5s) on the remote (or `Menu`) and enter the configurable 4-digit **Staff PIN** (default: `1234`).
+  - Staff press **`BACK → BACK → BACK → OK`** (within 3.5s) on the remote (or `Menu`) and enter their **custom 4–8 digit property Staff PIN**.
+  - On first server start, `HotelGTV.Server` generates a unique **cryptographically random 6-digit bootstrap PIN** (or reads `HOTELGTV_STAFF_PIN`), blocks trivial defaults (`1234`, `0000`, `1111`, etc.), and transmits only a **SHA-256 hash (`staffPinHash`)** to room TVs — never plaintext.
+  - Standalone/offline TVs prompt staff to create their own custom 4–8 digit PIN on first unlock.
 - **Housekeeping Room Status Signaling from the TV:**
   - **`✓ Mark Room CLEAN & READY`** — notifies the Front Desk dashboard in real time with timestamp and resets the room TV for the next guest.
   - **`Report Maintenance Issue`** — one-click issue picker (*TV/Remote, Wi-Fi, HVAC, Plumbing, General*) that flags the room in red on the Front Desk dashboard.
@@ -77,10 +79,10 @@ Runtime state and uploaded media are saved cleanly to `server/HotelGTV.Server/da
 Works on **built-in Google TVs** (Sony Bravia, TCL, Hisense, Philips, Panasonic), **Google TV streaming devices** (Chromecast with Google TV, Google TV Streamer, onn., Mecool, Homatics), and **classic Android TV** (NVIDIA Shield TV, Mi Box, Android TV 9–15) over **Ethernet or Wi-Fi**.
 
 #### Option A — Direct Sideload (USB Flash Drive / Downloader — No PC Needed)
-1. Copy `HotelGTV-v1.1.0.apk` from [Releases](https://github.com/ssfdre38/hotelgtv-shell/releases/latest) onto a USB drive (or download it on the TV using any file manager / Downloader app).
+1. Copy `HotelGTV-v1.2.0.apk` from [Releases](https://github.com/ssfdre38/hotelgtv-shell/releases/latest) onto a USB drive (or download it on the TV using any file manager / Downloader app).
 2. Install the APK on the TV and launch **HotelGTV**.
 3. If your C# `HotelGTV.Server` is running on the same property LAN (with TCP `5080` and UDP `5081` open), the TV **auto-discovers the server automatically**.
-4. Press **`BACK → BACK → BACK → OK`**, enter PIN **`1234`**, and open **Configure Server URL & Room Number...** to assign the room/suite ID (e.g., `101`, `412`, `Suite-A`) or manually set `http://<SERVER_LAN_IP>:5080`.
+4. Press **`BACK → BACK → BACK → OK`** on the remote, enter your property's custom Staff PIN (shown on initial server console / Web Console, or created on-screen if offline), and open **Configure Server URL & Room Number...** to assign the room/suite ID (e.g., `101`, `412`, `Suite-A`) or manually set `http://<SERVER_LAN_IP>:5080`.
 
 #### Option B — Install & Provision Over LAN via ADB (Fast Multi-Room Rollout)
 1. On the TV, open **Settings → System → About** and click **Android TV OS build** **7 times** to unlock Developer options.
@@ -91,7 +93,7 @@ Works on **built-in Google TVs** (Sony Bravia, TCL, Hisense, Philips, Panasonic)
    adb connect <TV_IP>:5555
    # Accept "Allow USB debugging?" on the TV screen
 
-   adb install -r HotelGTV-v1.1.0.apk
+   adb install -r HotelGTV-v1.2.0.apk
    adb shell am start -n com.hotelgtv.shell/.MainActivity
    ```
    *(Testing locally on one PC behind a strict firewall? Run `adb reverse tcp:5080 tcp:5080` so the TV reaches `http://127.0.0.1:5080` directly over ADB.)*
@@ -122,12 +124,14 @@ adb shell pm enable com.google.android.tvlauncher
 
 ---
 
-## Hidden Staff Controls (TV Remote)
+## Hidden Staff Controls & Custom PIN Security
 
-| Action | Remote Combo |
+| Setting | Behavior |
 |---|---|
 | **Open Hidden Staff & Housekeeping PIN Pad** | **`BACK` → `BACK` → `BACK` → `OK`** *(within 3.5 seconds)* or **`MENU`** |
-| **Default Staff PIN** | **`1234`** *(change anytime in the Web Console under Branding)* |
+| **No Hardcoded Default PIN** | First server start generates a unique random 6-digit PIN (or set `HOTELGTV_STAFF_PIN` env var). Common defaults (`1234`, `0000`, `1111`, etc.) are blocked. |
+| **Custom 4–8 Digit PIN** | Set in the Web Console (**Branding → Custom Staff PIN**) or via **Random 6-Digit**, and pushed to all TVs as a **SHA-256 hash** (`staffPinHash`) — never sent in plaintext. |
+| **Standalone / Offline TVs** | First unlock prompts staff to create & confirm a custom 4–8 digit local PIN directly on the TV. |
 
 ---
 

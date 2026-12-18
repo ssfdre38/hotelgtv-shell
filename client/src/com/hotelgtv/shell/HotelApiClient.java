@@ -195,7 +195,7 @@ public final class HotelApiClient {
             body.put("ramUsedPct", getRamUsedPct(ctx));
             body.put("diskFreeGb", getDiskFreeGb());
             body.put("uptime", getUptimeStr());
-            body.put("appVersion", "1.1.0");
+            body.put("appVersion", "1.2.0");
             body.put("installedApps", collectInstalledApps(ctx));
 
             String resp = httpPostJson(baseUrl + "/api/tv/heartbeat", body.toString(), 3000);

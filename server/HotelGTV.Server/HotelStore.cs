@@ -1,9 +1,16 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace HotelGTV.Server;
 
 public sealed class HotelStore
 {
+    private static readonly HashSet<string> WeakPins = new(StringComparer.Ordinal)
+    {
+        "0000", "1111", "1234", "2222", "3333", "4321", "4444", "5555",
+        "6666", "7777", "8888", "9999", "000000", "111111", "123456", "654321"
+    };
     private readonly string _dataPath;
     private readonly string _mediaDir;
     private readonly object _lock = new();
@@ -45,7 +52,73 @@ public sealed class HotelStore
         Directory.CreateDirectory(_mediaDir);
         _dataPath = Path.Combine(dir, "hotel_state.json");
         _db = LoadOrCreate();
+        EnsureValidPin();
         SyncMediaFlags();
+    }
+
+    public static string GenerateRandomPin(int digits = 6)
+    {
+        int min = (int)Math.Pow(10, digits - 1);
+        int max = (int)Math.Pow(10, digits);
+        while (true)
+        {
+            var pin = RandomNumberGenerator.GetInt32(min, max).ToString();
+            if (!WeakPins.Contains(pin)) return pin;
+        }
+    }
+
+    public static bool IsValidCustomPin(string? pin, out string error)
+    {
+        if (string.IsNullOrWhiteSpace(pin))
+        {
+            error = "Staff PIN is required (4 to 8 digits).";
+            return false;
+        }
+        var p = pin.Trim();
+        if (p.Length < 4 || p.Length > 8 || !p.All(char.IsDigit))
+        {
+            error = "Staff PIN must be 4 to 8 numeric digits.";
+            return false;
+        }
+        if (WeakPins.Contains(p))
+        {
+            error = "Please choose a stronger custom PIN (common defaults like 1234 or 0000 are blocked).";
+            return false;
+        }
+        error = "";
+        return true;
+    }
+
+    public static string ComputePinHash(string pin)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes("hotelgtv:" + pin.Trim()));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    private void EnsureValidPin()
+    {
+        lock (_lock)
+        {
+            var envPin = Environment.GetEnvironmentVariable("HOTELGTV_STAFF_PIN")?.Trim();
+            if (!string.IsNullOrEmpty(envPin) && IsValidCustomPin(envPin, out _))
+            {
+                _db.Property.StaffPin = envPin;
+                _db.Property.PinCustomized = true;
+                SaveLocked(_db);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(_db.Property.StaffPin)
+                || WeakPins.Contains(_db.Property.StaffPin.Trim())
+                || !_db.Property.StaffPin.All(char.IsDigit)
+                || _db.Property.StaffPin.Length < 4)
+            {
+                _db.Property.StaffPin = GenerateRandomPin(6);
+                _db.Property.PinCustomized = false;
+                _db.Property.ConfigVersion++;
+                SaveLocked(_db);
+            }
+        }
     }
 
     private HotelDatabase LoadOrCreate()
@@ -106,7 +179,24 @@ public sealed class HotelStore
             incoming.HasLogo = GetMediaFileLocked("logo") != null;
             incoming.MediaVersion = _db.Property.MediaVersion;
             if (string.IsNullOrWhiteSpace(incoming.AccentColor)) incoming.AccentColor = "#D4A853";
-            if (string.IsNullOrWhiteSpace(incoming.StaffPin)) incoming.StaffPin = "1234";
+
+            var newPin = (incoming.StaffPin ?? "").Trim();
+            if (string.IsNullOrEmpty(newPin))
+            {
+                incoming.StaffPin = _db.Property.StaffPin;
+                incoming.PinCustomized = _db.Property.PinCustomized;
+            }
+            else if (!IsValidCustomPin(newPin, out var err))
+            {
+                throw new ArgumentException(err);
+            }
+            else
+            {
+                incoming.StaffPin = newPin;
+                incoming.PinCustomized = !string.Equals(newPin, _db.Property.StaffPin, StringComparison.Ordinal)
+                    || _db.Property.PinCustomized;
+            }
+
             _db.Property = incoming;
 
             NotifyAllRoomsLocked(nextVer);
@@ -293,7 +383,8 @@ public sealed class HotelStore
                 WifiQrPath = qrPath,
                 WallpaperPath = wpPath,
                 LogoPath = logoPath,
-                StaffPin = p.StaffPin,
+                StaffPinHash = ComputePinHash(p.StaffPin),
+                StaffPinLength = p.StaffPin.Length,
                 ConfigVersion = p.ConfigVersion,
                 ApprovedApps = p.ApprovedApps,
                 InfoCards = p.InfoCards,

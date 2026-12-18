@@ -981,7 +981,12 @@ public class MainActivity extends Activity {
     }
 
     private void showStaffPinModal() {
+        if (!config.hasConfiguredPin(this)) {
+            showCreateCustomPinModal(null);
+            return;
+        }
         final int accent = config.accentColor;
+        final int targetLen = config.getActivePinLength(this);
         final StringBuilder entered = new StringBuilder();
 
         LinearLayout card = new LinearLayout(this);
@@ -998,9 +1003,16 @@ public class MainActivity extends Activity {
         title.setLetterSpacing(0.12f);
         card.addView(title);
 
+        TextView sub = new TextView(this);
+        sub.setText("Enter your " + targetLen + "-digit property Staff PIN");
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        sub.setTextColor(HotelUi.TEXT_SECONDARY);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(3);
+        card.addView(sub, slp);
+
         final TextView tvDots = new TextView(this);
-        tvDots.setText("○  ○  ○  ○");
-        tvDots.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
+        tvDots.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
         tvDots.setTextColor(HotelUi.TEXT_PRIMARY);
         tvDots.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1012,13 +1024,14 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i < targetLen; i++) {
                     if (i > 0) sb.append("  ");
                     sb.append(i < entered.length() ? "●" : "○");
                 }
                 tvDots.setText(sb.toString());
             }
         };
+        updateDots.run();
 
         String[][] rows = {
                 {"1", "2", "3"},
@@ -1047,11 +1060,11 @@ public class MainActivity extends Activity {
                         } else if ("BACK".equals(lbl)) {
                             closeModal();
                         } else {
-                            if (entered.length() < 4) {
+                            if (entered.length() < targetLen) {
                                 entered.append(lbl);
                                 updateDots.run();
-                                if (entered.length() == 4) {
-                                    if (entered.toString().equals(config.staffPin)) {
+                                if (entered.length() == targetLen) {
+                                    if (config.verifyPin(MainActivity.this, entered.toString())) {
                                         showStaffConsoleModal();
                                     } else {
                                         tvDots.setTextColor(HotelUi.CORAL);
@@ -1078,7 +1091,135 @@ public class MainActivity extends Activity {
             card.addView(kRow, rlp);
         }
 
-        openModal(card, 340, firstKey);
+        openModal(card, 360, firstKey);
+    }
+
+    private void showCreateCustomPinModal(final String firstAttempt) {
+        final int accent = config.accentColor;
+        final boolean confirming = firstAttempt != null;
+        final StringBuilder entered = new StringBuilder();
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(24), dp(18), dp(24), dp(18));
+        card.setBackground(HotelUi.rounded(this, Color.parseColor("#111622"), accent, 1.5f, 16f));
+
+        TextView title = new TextView(this);
+        title.setText(confirming ? "CONFIRM CUSTOM STAFF PIN" : "CREATE CUSTOM STAFF PIN");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        title.setTextColor(accent);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setLetterSpacing(0.1f);
+        card.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText(confirming
+                ? "Re-enter your " + firstAttempt.length() + "-digit PIN to confirm"
+                : "Choose a custom 4–8 digit PIN (default 1234/0000 blocked)");
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        sub.setTextColor(HotelUi.TEXT_SECONDARY);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(3);
+        card.addView(sub, slp);
+
+        final TextView tvDots = new TextView(this);
+        tvDots.setText("Enter 4–8 digits");
+        tvDots.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        tvDots.setTextColor(HotelUi.TEXT_PRIMARY);
+        tvDots.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = dp(10);
+        dlp.bottomMargin = dp(10);
+        card.addView(tvDots, dlp);
+
+        final Runnable updateDots = new Runnable() {
+            @Override
+            public void run() {
+                if (entered.length() == 0) {
+                    tvDots.setText("Enter 4–8 digits");
+                    tvDots.setTextColor(HotelUi.TEXT_MUTED);
+                    return;
+                }
+                tvDots.setTextColor(HotelUi.TEXT_PRIMARY);
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < entered.length(); i++) {
+                    if (i > 0) sb.append("  ");
+                    sb.append("●");
+                }
+                tvDots.setText(sb.toString());
+            }
+        };
+
+        String[][] rows = {
+                {"1", "2", "3"},
+                {"4", "5", "6"},
+                {"7", "8", "9"},
+                {"CLR", "0", "SET"}
+        };
+
+        View firstKey = null;
+        for (String[] r : rows) {
+            LinearLayout kRow = new LinearLayout(this);
+            kRow.setOrientation(LinearLayout.HORIZONTAL);
+            kRow.setClipChildren(false);
+            kRow.setClipToPadding(false);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.topMargin = dp(7);
+
+            for (int c = 0; c < r.length; c++) {
+                final String lbl = r[c];
+                boolean isSet = "SET".equals(lbl);
+                TextView btn = HotelUi.createModalBtn(this, lbl, accent, isSet, new Runnable() {
+                    @Override
+                    public void run() {
+                        if ("CLR".equals(lbl)) {
+                            entered.setLength(0);
+                            updateDots.run();
+                        } else if ("SET".equals(lbl)) {
+                            String pin = entered.toString();
+                            if (pin.length() < 4 || pin.length() > 8) {
+                                Toast.makeText(MainActivity.this, "PIN must be 4 to 8 digits", Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            if (HotelConfig.isWeakPin(pin)) {
+                                Toast.makeText(MainActivity.this, "Choose a stronger PIN (no 1234/0000)", Toast.LENGTH_LONG).show();
+                                entered.setLength(0);
+                                updateDots.run();
+                                return;
+                            }
+                            if (!confirming) {
+                                showCreateCustomPinModal(pin);
+                            } else if (pin.equals(firstAttempt)) {
+                                HotelConfig.saveLocalCustomPin(MainActivity.this, pin);
+                                Toast.makeText(MainActivity.this, "Custom Staff PIN saved!", Toast.LENGTH_SHORT).show();
+                                showStaffConsoleModal();
+                            } else {
+                                Toast.makeText(MainActivity.this, "PINs did not match — try again", Toast.LENGTH_LONG).show();
+                                showCreateCustomPinModal(null);
+                            }
+                        } else if (entered.length() < 8) {
+                            entered.append(lbl);
+                            updateDots.run();
+                        }
+                    }
+                });
+                LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                if (c < r.length - 1) klp.rightMargin = dp(8);
+                kRow.addView(btn, klp);
+                if (firstKey == null) firstKey = btn;
+            }
+            card.addView(kRow, rlp);
+        }
+
+        TextView cancel = HotelUi.createModalBtn(this, "Cancel", accent, false, new Runnable() {
+            @Override public void run() { closeModal(); }
+        });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = dp(10);
+        card.addView(cancel, clp);
+
+        openModal(card, 380, firstKey);
     }
 
     private void showStaffConsoleModal() {
@@ -1144,6 +1285,10 @@ public class MainActivity extends Activity {
 
         addStaffBtn(list, "Auto-Discover HotelGTV Server on LAN", accent, new Runnable() {
             @Override public void run() { runLanAutoDiscovery(); }
+        });
+
+        addStaffBtn(list, "Set Local Offline Staff PIN (4–8 digits)...", accent, new Runnable() {
+            @Override public void run() { showCreateCustomPinModal(null); }
         });
 
         addStaffBtn(list, "Force Sync Config & Wallpaper Now", accent, new Runnable() {

@@ -7,9 +7,13 @@ import android.graphics.Color;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class HotelConfig {
 
@@ -17,8 +21,15 @@ public final class HotelConfig {
     public static final String KEY_SERVER_URL = "server_url";
     public static final String KEY_ROOM_NUM = "room_number";
     public static final String KEY_CACHED_JSON = "cached_config_json";
+    public static final String KEY_LOCAL_PIN_HASH = "local_pin_hash";
+    public static final String KEY_LOCAL_PIN_LEN = "local_pin_len";
     public static final String DEFAULT_SERVER_URL = "http://127.0.0.1:5080";
     public static final String DEFAULT_ROOM = "204";
+
+    private static final Set<String> WEAK_PINS = new HashSet<>(Arrays.asList(
+            "0000", "1111", "1234", "2222", "3333", "4321", "4444", "5555",
+            "6666", "7777", "8888", "9999", "000000", "111111", "123456", "654321"
+    ));
 
     public static final class InfoCard {
         public String title = "";
@@ -47,7 +58,8 @@ public final class HotelConfig {
     public String wifiQrPath = "/api/wifi-qr.png";
     public String wallpaperPath = "";
     public String logoPath = "";
-    public String staffPin = "1234";
+    public String staffPinHash = "";
+    public int staffPinLength = 6;
     public long configVersion = 0;
     public List<String> approvedApps = new ArrayList<>(Arrays.asList(
             "org.jellyfin.androidtv",
@@ -96,7 +108,8 @@ public final class HotelConfig {
             c.wifiQrPath = o.optString("wifiQrPath", "/api/wifi-qr.png");
             c.wallpaperPath = o.optString("wallpaperPath", "");
             c.logoPath = o.optString("logoPath", "");
-            c.staffPin = o.optString("staffPin", "1234");
+            c.staffPinHash = o.optString("staffPinHash", "").trim().toLowerCase();
+            c.staffPinLength = Math.max(4, Math.min(8, o.optInt("staffPinLength", 6)));
             c.configVersion = o.optLong("configVersion", 1);
 
             JSONArray appsArr = o.optJSONArray("approvedApps");
@@ -175,5 +188,58 @@ public final class HotelConfig {
             return parse(cached, room);
         }
         return createFallback(room);
+    }
+
+    public static boolean isWeakPin(String pin) {
+        return pin == null || WEAK_PINS.contains(pin.trim());
+    }
+
+    public static String sha256Pin(String pin) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(("hotelgtv:" + pin.trim()).getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(String.format("%02x", b & 0xff));
+            }
+            return sb.toString();
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    public static void saveLocalCustomPin(Context ctx, String pin) {
+        String p = pin.trim();
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_LOCAL_PIN_HASH, sha256Pin(p))
+                .putInt(KEY_LOCAL_PIN_LEN, p.length())
+                .apply();
+    }
+
+    public String getActivePinHash(Context ctx) {
+        if (staffPinHash != null && !staffPinHash.isEmpty()) {
+            return staffPinHash;
+        }
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LOCAL_PIN_HASH, "");
+    }
+
+    public int getActivePinLength(Context ctx) {
+        if (staffPinHash != null && !staffPinHash.isEmpty()) {
+            return Math.max(4, Math.min(8, staffPinLength));
+        }
+        return Math.max(4, Math.min(8,
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_LOCAL_PIN_LEN, 6)));
+    }
+
+    public boolean hasConfiguredPin(Context ctx) {
+        String h = getActivePinHash(ctx);
+        return h != null && !h.isEmpty();
+    }
+
+    public boolean verifyPin(Context ctx, String entered) {
+        String expected = getActivePinHash(ctx);
+        if (expected == null || expected.isEmpty() || entered == null) return false;
+        return expected.equalsIgnoreCase(sha256Pin(entered));
     }
 }

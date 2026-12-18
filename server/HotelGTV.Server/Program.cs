@@ -30,7 +30,17 @@ app.MapGet("/api/health", (HotelStore s) =>
 
 // Property branding & global config
 app.MapGet("/api/property", (HotelStore s) => Results.Ok(s.GetProperty()));
-app.MapPut("/api/property", (PropertyConfig cfg, HotelStore s) => Results.Ok(s.UpdateProperty(cfg)));
+app.MapPut("/api/property", (PropertyConfig cfg, HotelStore s) =>
+{
+    try
+    {
+        return Results.Ok(s.UpdateProperty(cfg));
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
 app.MapGet("/api/apps/catalog", (HotelStore s) => Results.Ok(s.GetAppCatalogForUi()));
 
 // Property media uploads (wallpaper & logo pushed to every connected TV)
@@ -128,5 +138,7 @@ app.MapGet("/api/wifi-qr.png", (string? ssid, string? pass, HotelStore s) =>
     return Results.File(png, "image/png");
 });
 
+var initProp = store.GetProperty();
 Console.WriteLine("HotelGTV.Server running on http://0.0.0.0:5080 (Front Desk UI: http://localhost:5080)");
+Console.WriteLine($"Active Staff PIN ({(initProp.PinCustomized ? "custom" : "auto-generated — change in Web Console")}): {initProp.StaffPin}");
 app.Run();
