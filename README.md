@@ -59,12 +59,22 @@ Turn **any** Google TV or Android TV system — built-in Smart TVs (Sony Bravia,
 
 ## Quick Start
 
-### 1. Run the C# Server
+### 1. Start the Front Desk Server (on Your Existing Front Desk PC)
 Requires [.NET 10 SDK](https://dotnet.microsoft.com/download) (Windows, Linux, macOS, or Raspberry Pi):
 
-```bash
-dotnet run --project server/HotelGTV.Server/HotelGTV.Server.csproj
-```
+- **Windows (1-click Front Desk helper — displays LAN URL, optional Private Firewall & Windows Startup auto-launch):**
+  ```powershell
+  # First time (run as Administrator if enabling Private LAN Firewall rules):
+  .\scripts\start-frontdesk-server.ps1 -SetupFirewall -InstallStartupShortcut -OpenBrowser
+
+  # Or simply start right now:
+  .\scripts\start-frontdesk-server.ps1 -OpenBrowser
+  ```
+
+- **macOS / Linux / Raspberry Pi / Cross-platform:**
+  ```bash
+  dotnet run --project server/HotelGTV.Server/HotelGTV.Server.csproj
+  ```
 
 Open the Front Desk Console in your browser:
 - **Local:** `http://localhost:5080`
@@ -74,33 +84,52 @@ Runtime state and uploaded media are saved cleanly to `server/HotelGTV.Server/da
 
 ---
 
-### 2. Install `HotelGTV` onto Any Google TV / Android TV System
+### 2. Provision Any Google TV / Android TV in One Command (Zero TV Typing!)
 
 Works on **built-in Google TVs** (Sony Bravia, TCL, Hisense, Philips, Panasonic), **Google TV streaming devices** (Chromecast with Google TV, Google TV Streamer, onn., Mecool, Homatics), and **classic Android TV** (NVIDIA Shield TV, Mi Box, Android TV 9–15) over **Ethernet or Wi-Fi**.
 
-#### Option A — Direct Sideload (USB Flash Drive / Downloader — No PC Needed)
-1. Copy `HotelGTV-v1.2.0.apk` from [Releases](https://github.com/ssfdre38/hotelgtv-shell/releases/latest) onto a USB drive (or download it on the TV using any file manager / Downloader app).
+#### Option A — One-Script Zero-Touch Rollout (Recommended for 1 to 100+ Rooms)
+The provisioner automatically downloads the latest `HotelGTV` APK from GitHub Releases (if not built locally), connects over ADB, installs the app, sets the **Room Number** and **Server URL** automatically via intent extras, auto-detects **Google TV vs. classic Android TV** to lock the Home button, and verifies the TV checks in **`ONLINE`** on your Front Desk server:
+
+- **Single room (Windows PowerShell):**
+  ```powershell
+  .\scripts\provision-room.ps1 -TvIp 192.168.1.50 -Room 204 -ServerUrl http://192.168.1.10:5080 -SetDefaultLauncher
+  ```
+
+- **Batch entire floor / motel from CSV (Windows PowerShell):**
+  Edit [scripts/rooms.example.csv](scripts/rooms.example.csv) (`ip,room`) and run:
+  ```powershell
+  .\scripts\provision-room.ps1 -CsvFile .\scripts\rooms.example.csv -ServerUrl http://192.168.1.10:5080 -SetDefaultLauncher
+  ```
+
+- **macOS / Linux:**
+  ```bash
+  ./scripts/provision-room.sh --ip 192.168.1.50 --room 204 --server http://192.168.1.10:5080 --default-launcher
+  ```
+
+- **Instant rollback to stock Google TV / Android TV (zero data loss):**
+  ```powershell
+  .\scripts\provision-room.ps1 -TvIp 192.168.1.50 -RevertToStock
+  ```
+
+#### Option B — Direct Sideload (USB Flash Drive / Downloader — No PC Needed)
+1. Copy `HotelGTV-v1.3.0.apk` from [Releases](https://github.com/ssfdre38/hotelgtv-shell/releases/latest) onto a USB drive (or download it on the TV using any file manager / Downloader app).
 2. Install the APK on the TV and launch **HotelGTV**.
 3. If your C# `HotelGTV.Server` is running on the same property LAN (with TCP `5080` and UDP `5081` open), the TV **auto-discovers the server automatically**.
 4. Press **`BACK → BACK → BACK → OK`** on the remote, enter your property's custom Staff PIN (shown on initial server console / Web Console, or created on-screen if offline), and open **Configure Server URL & Room Number...** to assign the room/suite ID (e.g., `101`, `412`, `Suite-A`) or manually set `http://<SERVER_LAN_IP>:5080`.
 
-#### Option B — Install & Provision Over LAN via ADB (Fast Multi-Room Rollout)
+#### Option C — Manual ADB Commands
 1. On the TV, open **Settings → System → About** and click **Android TV OS build** **7 times** to unlock Developer options.
 2. Go to **Settings → System → Developer options** and turn **ON** **USB debugging** *(or Network debugging)*.
-3. Note the TV's LAN IP under **Settings → Network & Internet** (Ethernet or Wi-Fi).
-4. Connect and install from your workstation:
+3. Connect, sideload, and pass optional zero-touch room/server extras:
    ```bash
    adb connect <TV_IP>:5555
-   # Accept "Allow USB debugging?" on the TV screen
-
-   adb install -r HotelGTV-v1.2.0.apk
-   adb shell am start -n com.hotelgtv.shell/.MainActivity
+   adb install -r HotelGTV-v1.3.0.apk
+   adb shell am start -n com.hotelgtv.shell/.MainActivity --es hotel_room 204 --es hotel_server http://<SERVER_LAN_IP>:5080
    ```
    *(Testing locally on one PC behind a strict firewall? Run `adb reverse tcp:5080 tcp:5080` so the TV reaches `http://127.0.0.1:5080` directly over ADB.)*
 
-#### (Optional) Set HotelGTV as the Default Kiosk Home Launcher
-Depending on the TV's OS generation, disable the stock launcher package(s) for user 0 and bind `HotelGTV` as the Home activity:
-
+#### Manual Default Launcher Switch / Rollback
 ```bash
 # Google TV systems (Sony / TCL / Hisense Google TV, Chromecast, Google TV Streamer, Android TV 12-15)
 adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
@@ -110,15 +139,10 @@ adb shell cmd package set-home-activity com.hotelgtv.shell/.MainActivity
 # Classic Android TV systems (NVIDIA Shield, Android TV 9-11)
 adb shell pm disable-user --user 0 com.google.android.tvlauncher
 adb shell cmd package set-home-activity com.hotelgtv.shell/.MainActivity
-```
 
-#### Revert Back to Stock Google TV / Android TV Anytime (Zero Data Loss)
-```bash
-# Google TV
+# Revert back to stock anytime (zero data loss)
 adb shell pm enable com.google.android.tungsten.setupwraith
 adb shell pm enable com.google.android.apps.tv.launcherx
-
-# Classic Android TV
 adb shell pm enable com.google.android.tvlauncher
 ```
 
@@ -185,6 +209,11 @@ Outputs `client\build\HotelGTV.apk`.
 │       ├── HotelConfig.java         # JSON config & offline cache manager
 │       ├── AppCatalog.java          # Curated guest streaming app loader
 │       └── HotelUi.java             # Dynamic server-accented glass hospitality UI components
+├── scripts/                         # One-command rollout & Front Desk PC scripts
+│   ├── provision-room.ps1           # Windows single-room & batch CSV zero-touch provisioner (+ rollback)
+│   ├── provision-room.sh            # macOS / Linux single-room & batch CSV provisioner
+│   ├── start-frontdesk-server.ps1   # 1-click Front Desk PC launcher + Firewall & Startup shortcut helper
+│   └── rooms.example.csv            # Sample batch CSV for multi-room rollout
 └── docs/screenshots/                # Live TV screenshots
 ```
 

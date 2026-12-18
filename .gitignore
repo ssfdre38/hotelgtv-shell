@@ -8,6 +8,7 @@ server/**/data/
 
 # Android TV Client build outputs & signing keys
 client/build/
+scripts/.cache/
 *.apk
 *.aab
 *.ap_

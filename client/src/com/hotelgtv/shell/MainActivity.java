@@ -38,6 +38,10 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
 
+    public static final String EXTRA_PROVISION_ROOM = "hotel_room";
+    public static final String EXTRA_PROVISION_SERVER = "hotel_server";
+    public static final String EXTRA_PROVISION_PIN = "hotel_pin";
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService netExec = Executors.newSingleThreadExecutor();
     private final SimpleDateFormat clockFmt = new SimpleDateFormat("h:mm", Locale.US);
@@ -87,10 +91,62 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        applyProvisioningIntent(getIntent(), false);
         config = HotelConfig.loadCached(this);
         guestApps = AppCatalog.loadApprovedApps(this, config.approvedApps);
         buildShellUi();
         syncFromServerAsync(true);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (applyProvisioningIntent(intent, true)) {
+            config = HotelConfig.loadCached(this);
+            rebuildBody();
+            syncFromServerAsync(true);
+            runHeartbeatAsync();
+        }
+    }
+
+    private boolean applyProvisioningIntent(Intent intent, boolean showToast) {
+        if (intent == null) return false;
+        boolean changed = false;
+
+        String room = intent.getStringExtra(EXTRA_PROVISION_ROOM);
+        if (room != null && !room.trim().isEmpty()) {
+            HotelConfig.setRoomNumber(this, room.trim());
+            lastShownMessageId = "";
+            intent.removeExtra(EXTRA_PROVISION_ROOM);
+            changed = true;
+        }
+
+        String server = intent.getStringExtra(EXTRA_PROVISION_SERVER);
+        if (server != null && !server.trim().isEmpty()) {
+            String u = server.trim();
+            if (!u.startsWith("http://") && !u.startsWith("https://")) u = "http://" + u;
+            HotelConfig.setServerUrl(this, u);
+            intent.removeExtra(EXTRA_PROVISION_SERVER);
+            changed = true;
+        }
+
+        String customPin = intent.getStringExtra(EXTRA_PROVISION_PIN);
+        if (customPin != null && !customPin.trim().isEmpty()) {
+            String p = customPin.trim();
+            if (p.length() >= 4 && p.length() <= 8 && !HotelConfig.isWeakPin(p)) {
+                HotelConfig.saveLocalCustomPin(this, p);
+                changed = true;
+            }
+            intent.removeExtra(EXTRA_PROVISION_PIN);
+        }
+
+        if (changed && showToast) {
+            Toast.makeText(this,
+                    "Provisioned Room " + HotelConfig.getRoomNumber(this),
+                    Toast.LENGTH_SHORT).show();
+        }
+        return changed;
     }
 
     @Override
